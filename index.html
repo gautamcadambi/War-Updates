@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>War Pulse — Israel–Iran Conflict Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@300;400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0b;
+    --bg2: #111113;
+    --bg3: #18181c;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #f0eee8;
+    --text2: #9b9890;
+    --text3: #5a5855;
+    --red: #e84040;
+    --red-dim: rgba(232,64,64,0.12);
+    --red-border: rgba(232,64,64,0.3);
+    --amber: #e8a040;
+    --amber-dim: rgba(232,160,64,0.1);
+    --green: #40c878;
+    --green-dim: rgba(64,200,120,0.1);
+    --blue: #4098e8;
+    --blue-dim: rgba(64,152,232,0.1);
+    --india: #FF9933;
+    --india-dim: rgba(255,153,51,0.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* Scanline effect */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .site-wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* ─── TOP BAR ─── */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+  }
+  .topbar-logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--text);
+    letter-spacing: 0.02em;
+  }
+  .topbar-logo span { color: var(--red); }
+  .topbar-right { display: flex; align-items: center; gap: 16px; }
+  .live-dot {
+    display: flex; align-items: center; gap: 5px;
+    color: var(--red); font-size: 10px; letter-spacing: 0.1em;
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); animation: blink 1.4s infinite; }
+  @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0.2; } }
+  #clock { font-variant-numeric: tabular-nums; }
+
+  /* ─── HERO ─── */
+  .hero {
+    padding: 48px 0 36px;
+    border-bottom: 1px solid var(--border);
+  }
+  .hero-eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--red);
+    margin-bottom: 16px;
+    text-transform: uppercase;
+  }
+  .hero-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(32px, 5vw, 56px);
+    font-weight: 800;
+    line-height: 1.05;
+    color: var(--text);
+    margin-bottom: 14px;
+  }
+  .hero-title em {
+    font-family: 'Instrument Serif', serif;
+    font-style: italic;
+    color: var(--red);
+  }
+  .hero-sub {
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.7;
+    max-width: 560px;
+  }
+
+  /* ─── STATUS STRIP ─── */
+  .status-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    margin: 28px 0;
+    overflow: hidden;
+  }
+  .status-item {
+    background: var(--bg2);
+    padding: 16px 18px;
+  }
+  .status-label { font-size: 9px; letter-spacing: 0.15em; color: var(--text3); text-transform: uppercase; margin-bottom: 6px; }
+  .status-val { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; }
+  .status-val.red { color: var(--red); }
+  .status-val.amber { color: var(--amber); }
+  .status-val.green { color: var(--green); }
+  .status-sub { font-size: 10px; color: var(--text3); margin-top: 3px; }
+
+  /* ─── CONTROLS ─── */
+  .controls-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .api-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    flex: 1;
+    min-width: 240px;
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    background: var(--bg2);
+    overflow: hidden;
+  }
+  .api-label {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    color: var(--text3);
+    padding: 0 12px;
+    white-space: nowrap;
+    text-transform: uppercase;
+  }
+  .api-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    padding: 10px 12px;
+    border-left: 1px solid var(--border);
+  }
+  .api-input::placeholder { color: var(--text3); }
+  .fetch-btn {
+    background: var(--red);
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 11px 20px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .fetch-btn:hover { opacity: 0.85; }
+  .fetch-btn:active { transform: scale(0.98); }
+  .fetch-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* Filter pills */
+  .filter-pills {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+  }
+  .pill {
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    padding: 5px 12px;
+    border: 1px solid var(--border2);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--text2);
+    cursor: pointer;
+    font-family: 'IBM Plex Mono', monospace;
+    transition: all 0.15s;
+  }
+  .pill:hover { border-color: var(--red); color: var(--red); }
+
+  /* ─── SECTION HEADER ─── */
+  .section-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .section-head-title {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: var(--text3);
+    text-transform: uppercase;
+  }
+  .section-head-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ─── NEWS CARDS ─── */
+  .news-feed { display: flex; flex-direction: column; gap: 2px; }
+
+  .news-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+    animation: fadeIn 0.4s ease both;
+  }
+  .news-card:hover { border-color: var(--border2); }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+
+  .card-top {
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .sev-tag {
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 2px;
+    text-transform: uppercase;
+  }
+  .sev-critical { background: var(--red-dim); color: var(--red); border: 1px solid var(--red-border); }
+  .sev-high { background: rgba(232,160,64,0.12); color: var(--amber); border: 1px solid rgba(232,160,64,0.3); }
+  .sev-medium { background: var(--blue-dim); color: var(--blue); border: 1px solid rgba(64,152,232,0.3); }
+  .sev-low { background: var(--green-dim); color: var(--green); border: 1px solid rgba(64,200,120,0.3); }
+  .card-source {
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.04em;
+  }
+  .card-headline {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.35;
+    margin-bottom: 8px;
+  }
+  .card-summary {
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.75;
+  }
+
+  /* Impact grid */
+  .card-impact { padding: 14px 20px 16px; }
+  .impact-row-title {
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: var(--text3);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .impact-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .impact-chip {
+    border-radius: 3px;
+    padding: 9px 11px;
+    border: 1px solid transparent;
+  }
+  .imp-neg { background: var(--red-dim); border-color: var(--red-border); }
+  .imp-pos { background: var(--green-dim); border-color: rgba(64,200,120,0.25); }
+  .imp-neu { background: var(--amber-dim); border-color: rgba(232,160,64,0.25); }
+  .imp-sector {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    margin-bottom: 3px;
+  }
+  .imp-neg .imp-sector { color: var(--red); }
+  .imp-pos .imp-sector { color: var(--green); }
+  .imp-neu .imp-sector { color: var(--amber); }
+  .imp-effect {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .imp-neg .imp-effect { color: rgba(232,64,64,0.8); }
+  .imp-pos .imp-effect { color: rgba(64,200,120,0.8); }
+  .imp-neu .imp-effect { color: rgba(232,160,64,0.8); }
+
+  /* India section */
+  .india-block {
+    background: var(--india-dim);
+    border: 1px solid rgba(255,153,51,0.25);
+    border-radius: 3px;
+    padding: 10px 14px;
+    margin-top: 10px;
+  }
+  .india-label {
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: var(--india);
+    text-transform: uppercase;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .india-stocks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .stock-chip {
+    font-size: 10px;
+    font-family: 'IBM Plex Mono', monospace;
+    padding: 3px 8px;
+    border-radius: 2px;
+    border: 1px solid rgba(255,153,51,0.3);
+  }
+  .stock-up { color: var(--green); border-color: rgba(64,200,120,0.3); background: var(--green-dim); }
+  .stock-down { color: var(--red); border-color: var(--red-border); background: var(--red-dim); }
+  .stock-watch { color: var(--amber); border-color: rgba(232,160,64,0.3); background: var(--amber-dim); }
+  .india-text { font-size: 11px; color: rgba(255,153,51,0.85); line-height: 1.6; }
+
+  /* ─── LOADING / EMPTY ─── */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text3);
+  }
+  .empty-icon { font-size: 32px; margin-bottom: 12px; opacity: 0.4; }
+  .empty-text { font-size: 12px; line-height: 1.7; }
+
+  .loading-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 20px;
+    animation: fadeIn 0.3s ease;
+  }
+  .loading-bar {
+    height: 10px;
+    border-radius: 2px;
+    background: var(--bg3);
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .loading-bar::after {
+    content: '';
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent);
+    animation: shimmer 1.2s infinite;
+    width: 60%;
+  }
+  @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+
+  /* ─── FOOTER ─── */
+  .footer {
+    border-top: 1px solid var(--border);
+    padding: 20px 0;
+    margin-top: 48px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .footer-text { font-size: 10px; color: var(--text3); letter-spacing: 0.04em; }
+  .footer-note { font-size: 10px; color: var(--text3); text-align: right; }
+
+  /* ─── TICKER ─── */
+  .ticker-wrap {
+    background: var(--bg3);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 7px 0;
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+  .ticker-inner {
+    display: flex;
+    gap: 40px;
+    animation: ticker 30s linear infinite;
+    white-space: nowrap;
+  }
+  .ticker-item { font-size: 10px; color: var(--text3); letter-spacing: 0.05em; }
+  .ticker-item span { color: var(--text2); }
+  @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+  /* ─── API KEY MODAL ─── */
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 20px;
+  }
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 32px;
+    max-width: 460px;
+    width: 100%;
+  }
+  .modal-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .modal-sub { font-size: 12px; color: var(--text2); line-height: 1.7; margin-bottom: 20px; }
+  .modal-input {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    padding: 11px 14px;
+    margin-bottom: 10px;
+    outline: none;
+  }
+  .modal-input:focus { border-color: rgba(232,64,64,0.5); }
+  .modal-btn {
+    width: 100%;
+    background: var(--red);
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 12px;
+    cursor: pointer;
+    margin-bottom: 10px;
+  }
+  .modal-note { font-size: 10px; color: var(--text3); line-height: 1.6; }
+  .modal-note a { color: var(--text2); }
+</style>
+</head>
+<body>
+
+<!-- API KEY MODAL -->
+<div class="modal-bg" id="apiModal">
+  <div class="modal">
+    <div class="modal-title">War<span style="color:var(--red)">Pulse</span> Setup</div>
+    <div class="modal-sub">This tracker uses the Anthropic Claude API to fetch live news and analyse market impact in real time. Enter your API key to get started — it stays only in your browser.</div>
+    <input class="modal-input" type="password" id="apiKeyInput" placeholder="sk-ant-api03-..." />
+    <button class="modal-btn" onclick="saveKey()">Start tracking →</button>
+    <div class="modal-note">
+      Your key is stored only in your browser's localStorage and never sent anywhere except directly to api.anthropic.com.<br><br>
+      Get a key at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a> → API Keys.
+    </div>
+  </div>
+</div>
+
+<!-- SITE -->
+<div class="site-wrapper">
+  <div class="topbar">
+    <div class="topbar-logo">War<span>Pulse</span></div>
+    <div class="topbar-right">
+      <div id="clock">--:--:-- IST</div>
+      <div class="live-dot"><div class="dot"></div>LIVE</div>
+      <button onclick="clearKey()" style="background:none;border:1px solid var(--border);border-radius:2px;color:var(--text3);font-family:'IBM Plex Mono',monospace;font-size:9px;padding:4px 8px;cursor:pointer;letter-spacing:0.08em;">CHANGE KEY</button>
+    </div>
+  </div>
+
+  <div class="hero">
+    <div class="hero-eyebrow">▸ Conflict intelligence · Indian markets focus</div>
+    <h1 class="hero-title">Israel–Iran<br><em>War Tracker</em></h1>
+    <p class="hero-sub">Real-time conflict news with AI-powered analysis of market impact — globally and for Indian stocks, sectors, and the rupee.</p>
+  </div>
+
+  <div class="status-strip">
+    <div class="status-item">
+      <div class="status-label">Conflict status</div>
+      <div class="status-val red">ACTIVE</div>
+      <div class="status-sub">Ongoing hostilities</div>
+    </div>
+    <div class="status-item">
+      <div class="status-label">Oil risk</div>
+      <div class="status-val amber">ELEVATED</div>
+      <div class="status-sub">Hormuz watch</div>
+    </div>
+    <div class="status-item">
+      <div class="status-label">India import risk</div>
+      <div class="status-val amber">MODERATE</div>
+      <div class="status-sub">~85% oil imported</div>
+    </div>
+    <div class="status-item">
+      <div class="status-label">INR pressure</div>
+      <div class="status-val amber">WATCH</div>
+      <div class="status-sub">CAD widening risk</div>
+    </div>
+    <div class="status-item">
+      <div class="status-label">Market mode</div>
+      <div class="status-val red">RISK-OFF</div>
+      <div class="status-sub">Safe havens active</div>
+    </div>
+  </div>
+
+  <div class="ticker-wrap">
+    <div class="ticker-inner" id="ticker">
+      <span class="ticker-item">NIFTY50 <span>WATCH</span></span>
+      <span class="ticker-item">CRUDE OIL <span>ELEVATED RISK</span></span>
+      <span class="ticker-item">GOLD <span>SAFE HAVEN BID</span></span>
+      <span class="ticker-item">USD/INR <span>DEPRECIATION PRESSURE</span></span>
+      <span class="ticker-item">ONGC <span>MONITOR</span></span>
+      <span class="ticker-item">HPCL · BPCL <span>OMC MARGIN RISK</span></span>
+      <span class="ticker-item">ADANI PORTS <span>SHIPPING WATCH</span></span>
+      <span class="ticker-item">DEFENCE STOCKS <span>POTENTIAL UPSIDE</span></span>
+      <span class="ticker-item">NIFTY50 <span>WATCH</span></span>
+      <span class="ticker-item">CRUDE OIL <span>ELEVATED RISK</span></span>
+      <span class="ticker-item">GOLD <span>SAFE HAVEN BID</span></span>
+      <span class="ticker-item">USD/INR <span>DEPRECIATION PRESSURE</span></span>
+      <span class="ticker-item">ONGC <span>MONITOR</span></span>
+      <span class="ticker-item">HPCL · BPCL <span>OMC MARGIN RISK</span></span>
+      <span class="ticker-item">ADANI PORTS <span>SHIPPING WATCH</span></span>
+      <span class="ticker-item">DEFENCE STOCKS <span>POTENTIAL UPSIDE</span></span>
+    </div>
+  </div>
+
+  <div class="controls-bar">
+    <div class="api-input-wrap">
+      <span class="api-label">SEARCH</span>
+      <input class="api-input" type="text" id="searchInput" placeholder="e.g. Iran missile strike, oil price, ceasefire..." value="Israel Iran war latest news April 2026" />
+    </div>
+    <button class="fetch-btn" id="fetchBtn" onclick="fetchNews()">FETCH + ANALYSE →</button>
+  </div>
+
+  <div class="filter-pills">
+    <button class="pill" onclick="setSearch('Israel Iran ceasefire negotiations April 2026')">CEASEFIRE</button>
+    <button class="pill" onclick="setSearch('crude oil price Israel Iran war impact')">OIL PRICE</button>
+    <button class="pill" onclick="setSearch('Israel Iran India impact rupee economy 2026')">INDIA EXPOSURE</button>
+    <button class="pill" onclick="setSearch('Israel Iran Strait of Hormuz shipping disruption')">HORMUZ / SHIPPING</button>
+    <button class="pill" onclick="setSearch('gold safe haven Israel Iran geopolitical risk')">GOLD</button>
+    <button class="pill" onclick="setSearch('Israel Iran military escalation strike 2026')">MILITARY UPDATES</button>
+    <button class="pill" onclick="setSearch('Iran nuclear deal sanctions 2026')">SANCTIONS / NUCLEAR</button>
+    <button class="pill" onclick="setSearch('Israel Iran US involvement 2026')">US INVOLVEMENT</button>
+  </div>
+
+  <div class="section-head">
+    <div class="section-head-title">Live updates</div>
+    <div class="section-head-line"></div>
+    <div id="updateTime" style="font-size:10px;color:var(--text3);white-space:nowrap;"></div>
+  </div>
+
+  <div class="news-feed" id="newsFeed">
+    <div class="empty-state">
+      <div class="empty-icon">◎</div>
+      <div class="empty-text">Enter your Anthropic API key to begin.<br>Click FETCH + ANALYSE to load live news and impact analysis.</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="footer-text">WARPULSE · ISRAEL–IRAN CONFLICT TRACKER · 2026</div>
+    <div class="footer-note">Powered by Anthropic Claude + Web Search<br>Not financial advice. For informational use only.</div>
+  </div>
+</div>
+
+<script>
+// ── Clock ──
+function updateClock() {
+  const now = new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour12: false });
+  document.getElementById('clock').textContent = now + ' IST';
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── API Key ──
+let ANTHROPIC_KEY = localStorage.getItem('wp_api_key') || '';
+
+function saveKey() {
+  const val = document.getElementById('apiKeyInput').value.trim();
+  if (!val.startsWith('sk-ant')) { alert('Please enter a valid Anthropic API key (starts with sk-ant...)'); return; }
+  ANTHROPIC_KEY = val;
+  localStorage.setItem('wp_api_key', val);
+  document.getElementById('apiModal').style.display = 'none';
+}
+
+function clearKey() {
+  localStorage.removeItem('wp_api_key');
+  ANTHROPIC_KEY = '';
+  document.getElementById('apiKeyInput').value = '';
+  document.getElementById('apiModal').style.display = 'flex';
+}
+
+if (ANTHROPIC_KEY) document.getElementById('apiModal').style.display = 'none';
+
+function setSearch(q) {
+  document.getElementById('searchInput').value = q;
+  fetchNews();
+}
+
+// ── API calls ──
+async function claudeCall(systemPrompt, userMsg, tools) {
+  const body = {
+    model: 'claude-sonnet-4-20250514',
+    max_tokens: 1500,
+    system: systemPrompt,
+    messages: [{ role: 'user', content: userMsg }]
+  };
+  if (tools) body.tools = tools;
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': ANTHROPIC_KEY,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify(body)
+  });
+  return res.json();
+}
+
+async function fetchLatestNews(query) {
+  const data = await claudeCall(
+    `You are a news aggregator for the Israel-Iran conflict. Use web_search to find the latest news. Return ONLY a valid JSON array, no markdown, no backticks, no other text. Each object: {"headline": string, "summary": string (2-3 factual sentences), "source": string, "time": string}. Return 5 most recent important items.`,
+    `Search for latest news about: ${query}`,
+    [{ type: 'web_search_20250305', name: 'web_search' }]
+  );
+  const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  try { return JSON.parse(text.replace(/```json|```/g, '').trim()); } catch(e) { return []; }
+}
+
+async function analyzeImpact(headline, summary) {
+  const data = await claudeCall(
+    `You are a senior financial analyst and geopolitical strategist specialising in Indian markets. Given news about the Israel-Iran conflict, return ONLY valid JSON, no markdown, no backticks. Structure:
+{
+  "severity": "critical|high|medium|low",
+  "headline_simple": "Plain English headline, max 12 words",
+  "summary_simple": "2-3 sentences. Plain English. No jargon.",
+  "global_impacts": [
+    {"sector": "sector name", "direction": "positive|negative|neutral", "effect": "one sentence, start with will/may/could, max 15 words"}
+  ],
+  "india_impacts": [
+    {"sector": "Indian sector or index name", "direction": "positive|negative|neutral", "effect": "one sentence impact on Indian market"}
+  ],
+  "india_stocks": [
+    {"ticker": "NSE ticker", "name": "company name", "move": "up|down|watch", "reason": "very short reason"}
+  ],
+  "india_macro": "One sentence on INR, CAD, inflation, RBI policy implications",
+  "india_summary": "2-3 sentences overall India market impact in plain English"
+}
+global_impacts: 3-4 items (oil, gold, USD, global shipping etc.)
+india_impacts: 4-5 items (Nifty, OMCs, defence, IT, pharma, ports, aviation etc. — whichever are relevant)
+india_stocks: 3-5 specific NSE-listed stocks most affected. Use real tickers: ONGC, BPCL, HPCL, HAL, BEL, BHEL, ADANIPORTS, CONCOR, INDIGO, SPICEJET, GOLDBEES, NMDC, etc.
+severity: critical=direct military action, high=major escalation or ceasefire, medium=diplomatic/economic, low=minor`,
+    `Headline: ${headline}\n\nSummary: ${summary}`
+  );
+  const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  try { return JSON.parse(text.replace(/```json|```/g, '').trim()); } catch(e) { return null; }
+}
+
+// ── Render ──
+function chipClass(dir) {
+  return dir === 'positive' ? 'imp-pos' : dir === 'negative' ? 'imp-neg' : 'imp-neu';
+}
+function stockClass(move) {
+  return move === 'up' ? 'stock-up' : move === 'down' ? 'stock-down' : 'stock-watch';
+}
+function stockArrow(move) {
+  return move === 'up' ? '▲' : move === 'down' ? '▼' : '◆';
+}
+
+function renderCard(item, analysis, idx) {
+  if (!analysis) return '';
+  const sevClass = { critical: 'sev-critical', high: 'sev-high', medium: 'sev-medium', low: 'sev-low' }[analysis.severity] || 'sev-medium';
+  const delay = idx * 0.08;
+
+  const globalChips = (analysis.global_impacts || []).map(imp =>
+    `<div class="impact-chip ${chipClass(imp.direction)}">
+      <div class="imp-sector">${imp.sector}</div>
+      <div class="imp-effect">${imp.effect}</div>
+    </div>`
+  ).join('');
+
+  const indiaChips = (analysis.india_impacts || []).map(imp =>
+    `<div class="impact-chip ${chipClass(imp.direction)}">
+      <div class="imp-sector">${imp.sector}</div>
+      <div class="imp-effect">${imp.effect}</div>
+    </div>`
+  ).join('');
+
+  const stockPills = (analysis.india_stocks || []).map(s =>
+    `<div class="stock-chip ${stockClass(s.move)}" title="${s.name}: ${s.reason}">${stockArrow(s.move)} ${s.ticker}</div>`
+  ).join('');
+
+  return `<div class="news-card" style="animation-delay:${delay}s">
+    <div class="card-top">
+      <div class="card-meta">
+        <span class="sev-tag ${sevClass}">${analysis.severity}</span>
+        <span class="card-source">${item.source || ''}${item.time ? ' · ' + item.time : ''}</span>
+      </div>
+      <div class="card-headline">${analysis.headline_simple || item.headline}</div>
+      <div class="card-summary" style="margin-top:8px;">${analysis.summary_simple || item.summary}</div>
+    </div>
+    <div class="card-impact">
+      <div class="impact-row-title">▸ Global market impact</div>
+      <div class="impact-grid">${globalChips}</div>
+
+      <div class="impact-row-title" style="margin-top:14px;">▸ Indian market impact</div>
+      <div class="impact-grid">${indiaChips}</div>
+
+      <div class="india-block">
+        <div class="india-label">▸ India · Stocks to watch</div>
+        <div class="india-stocks">${stockPills || '<span style="font-size:11px;color:var(--text3)">No specific stocks flagged</span>'}</div>
+        ${analysis.india_macro ? `<div class="india-text" style="margin-bottom:6px; font-size:10px; color:rgba(255,153,51,0.6);">MACRO: ${analysis.india_macro}</div>` : ''}
+        <div class="india-text">${analysis.india_summary || ''}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function loadingCards(n) {
+  return Array.from({length:n}, (_,i) =>
+    `<div class="loading-card" style="animation-delay:${i*0.05}s">
+      <div class="loading-bar" style="width:40%; margin-bottom:12px;"></div>
+      <div class="loading-bar" style="width:80%;"></div>
+      <div class="loading-bar" style="width:65%;"></div>
+    </div>`
+  ).join('');
+}
+
+async function fetchNews() {
+  if (!ANTHROPIC_KEY) { document.getElementById('apiModal').style.display = 'flex'; return; }
+  const query = document.getElementById('searchInput').value.trim() || 'Israel Iran war latest news';
+  const btn = document.getElementById('fetchBtn');
+  const feed = document.getElementById('newsFeed');
+
+  btn.disabled = true;
+  btn.textContent = 'FETCHING...';
+  feed.innerHTML = loadingCards(4);
+
+  try {
+    const newsItems = await fetchLatestNews(query);
+    if (!newsItems || newsItems.length === 0) {
+      feed.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠</div><div class="empty-text">Could not fetch news. Check your API key or try again.</div></div>`;
+      btn.disabled = false; btn.textContent = 'FETCH + ANALYSE →'; return;
+    }
+
+    btn.textContent = `ANALYSING ${newsItems.length} STORIES...`;
+    const cards = [];
+    for (let i = 0; i < newsItems.length; i++) {
+      const item = newsItems[i];
+      const analysis = await analyzeImpact(item.headline, item.summary);
+      cards.push(renderCard(item, analysis, i));
+    }
+
+    feed.innerHTML = cards.filter(Boolean).join('') || `<div class="empty-state"><div class="empty-icon">◎</div><div class="empty-text">No stories found.</div></div>`;
+    document.getElementById('updateTime').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST';
+  } catch(e) {
+    feed.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠</div><div class="empty-text">Error: ${e.message}</div></div>`;
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'FETCH + ANALYSE →';
+}
+
+// Enter key in search
+document.getElementById('searchInput').addEventListener('keydown', e => { if (e.key === 'Enter') fetchNews(); });
+</script>
+</body>
+</html>
